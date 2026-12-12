@@ -1,0 +1,5 @@
+# leak-judge allowlist: fingerprints or path: prefixes, one per line.
+# The eval fixtures are planted leaks on purpose.
+path:evals/fixtures/
+# The unit tests are full of deliberately bad code samples.
+path:tests/

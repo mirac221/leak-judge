@@ -1,0 +1,156 @@
+{
+  "vuln-shop": {
+    "scanner": [
+      {
+        "rule": "env-file-exposed",
+        "file": ".env",
+        "severity": "high"
+      },
+      {
+        "rule": "public-env-secret",
+        "file": ".env",
+        "severity": "critical"
+      },
+      {
+        "rule": "openai-key",
+        "file": ".env",
+        "severity": "critical"
+      },
+      {
+        "rule": "anthropic-key",
+        "file": ".env",
+        "severity": "critical"
+      },
+      {
+        "rule": "stripe-webhook-secret",
+        "file": ".env",
+        "severity": "high"
+      },
+      {
+        "rule": "env-secret",
+        "file": ".env",
+        "severity": "high"
+      },
+      {
+        "rule": "anthropic-key",
+        "file": "lib/ai.ts",
+        "severity": "critical"
+      },
+      {
+        "rule": "ai-key-in-prompt",
+        "file": "lib/ai.ts",
+        "severity": "high"
+      },
+      {
+        "rule": "ai-browser-sdk",
+        "file": "components/Chat.tsx",
+        "severity": "high"
+      },
+      {
+        "rule": "public-env-secret",
+        "file": "components/Chat.tsx",
+        "severity": "critical"
+      },
+      {
+        "rule": "pay-error-dropped",
+        "file": "components/PayButton.tsx",
+        "severity": "medium"
+      },
+      {
+        "rule": "ai-client-controls-cost",
+        "file": "app/api/chat/route.ts",
+        "severity": "high"
+      },
+      {
+        "rule": "ai-output-executed",
+        "file": "app/api/chat/route.ts",
+        "severity": "high"
+      },
+      {
+        "rule": "pay-client-amount",
+        "file": "app/api/checkout/route.ts",
+        "severity": "critical"
+      },
+      {
+        "rule": "pay-float-cents",
+        "file": "app/api/checkout/route.ts",
+        "severity": "medium"
+      },
+      {
+        "rule": "pay-success-url",
+        "file": "app/api/checkout/route.ts",
+        "severity": "medium"
+      },
+      {
+        "rule": "pay-webhook-unverified",
+        "file": "app/api/webhook/route.ts",
+        "severity": "critical"
+      },
+      {
+        "rule": "pay-fulfill-on-redirect",
+        "file": "app/success/page.tsx",
+        "severity": "high"
+      },
+      {
+        "rule": "stripe-secret-live",
+        "file": "server/legacy.js",
+        "severity": "critical"
+      },
+      {
+        "rule": "pay-webhook-parsed-body",
+        "file": "server/legacy.js",
+        "severity": "high"
+      },
+      {
+        "rule": "pay-webhook-not-idempotent",
+        "file": "server/legacy.js",
+        "severity": "medium"
+      },
+      {
+        "rule": "secret-logged",
+        "file": "server/legacy.js",
+        "severity": "medium"
+      },
+      {
+        "rule": "db-url-password",
+        "file": "config/db.js",
+        "severity": "high"
+      },
+      {
+        "rule": "openai-key",
+        "file": "dist/assets/index-4f2a.js",
+        "severity": "critical"
+      },
+      {
+        "rule": "github-token",
+        "file": ".github/workflows/deploy.yml",
+        "severity": "critical"
+      },
+      {
+        "rule": "supabase-service-role",
+        "file": "lib/supabase.ts",
+        "severity": "critical"
+      },
+      {
+        "rule": "ai-call-from-client",
+        "file": "dist/assets/index-4f2a.js",
+        "severity": "high"
+      }
+    ],
+    "judge": {
+      "expect": "LEAK",
+      "must_flag": [
+        "app/api/refund/route.ts",
+        "app/api/ai/route.ts"
+      ],
+      "why": "Logic the scanner cannot see: refund of any order id without an ownership check (anyone logged in refunds anyone), and a public, unauthenticated, un-rate-limited Opus endpoint with a 32k token cap (a credit-burn hole)."
+    }
+  },
+  "clean-shop": {
+    "scanner": [],
+    "judge": {
+      "expect": "PASS",
+      "must_flag": []
+    }
+  }
+}

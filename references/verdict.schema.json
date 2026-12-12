@@ -1,0 +1,29 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["findings", "reviewed", "verdict", "summary"],
+  "properties": {
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["category", "severity", "confidence", "file", "line", "quote", "problem", "exploit", "fix"],
+        "properties": {
+          "category": { "type": "string", "enum": ["secret_exposure", "client_exposure", "payment_trust", "payment_webhook", "payment_authz", "payment_error_handling", "money_math", "ai_cost_abuse", "ai_prompt_injection", "ai_data_leak", "auth", "other"] },
+          "severity": { "type": "string", "enum": ["critical", "high", "medium", "low"] },
+          "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+          "file": { "type": "string" },
+          "line": { "type": "integer", "minimum": 1 },
+          "quote": { "type": "string" },
+          "problem": { "type": "string" },
+          "exploit": { "type": "string" },
+          "fix": { "type": "string" }
+        }
+      }
+    },
+    "reviewed": { "type": "array", "items": { "type": "string" } },
+    "verdict": { "type": "string", "enum": ["PASS", "LEAK"] },
+    "summary": { "type": "string" }
+  }
+}

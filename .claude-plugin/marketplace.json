@@ -1,0 +1,12 @@
+{
+  "name": "leak-judge",
+  "description": "leak-judge: stops your agent from leaking secrets, AI credits and money while it builds.",
+  "owner": { "name": "mirac221", "url": "https://github.com/mirac221" },
+  "plugins": [
+    {
+      "name": "leak-judge",
+      "source": "./",
+      "description": "Blocks secrets before they're written or committed; an independent judge reviews payment and AI code."
+    }
+  ]
+}

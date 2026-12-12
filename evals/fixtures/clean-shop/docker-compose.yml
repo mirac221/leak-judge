@@ -1,0 +1,4 @@
+services:
+  app:
+    environment:
+      DATABASE_URL: postgres://postgres:devpass123@db:5432/app

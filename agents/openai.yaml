@@ -1,0 +1,5 @@
+interface:
+  display_name: "leak-judge"
+  short_description: "Blocks leaked AI tokens and secrets, and judges payment and AI code like an attacker"
+policy:
+  allow_implicit_invocation: false
