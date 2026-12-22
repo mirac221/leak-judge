@@ -31,6 +31,9 @@ export function fakeKeys() {
     DBPASS: r(22),
     SUPA_SERVICE: jwt({ iss: 'supabase', ref: 'abc', role: j('service', '_role'), iat: 1700000000, exp: 2000000000 }),
     SUPA_ANON: jwt({ iss: 'supabase', ref: 'abc', role: 'anon', iat: 1700000000, exp: 2000000000 }),
+    GITLAB: j('gl', 'pat-', r(20, `${AL}_-`)),
+    DIGITALOCEAN: j('do', 'p_v1_', r(64, '0123456789abcdef')),
+    SHOPIFY: j('sh', 'pat_', r(32, '0123456789abcdef')),
   };
 }
 

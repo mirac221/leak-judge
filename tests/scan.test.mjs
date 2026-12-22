@@ -21,6 +21,14 @@ test('AI provider keys are caught, and never printed whole', () => {
   }
 });
 
+test('platform tokens are caught, and never printed whole', () => {
+  for (const [k, rule] of [['GITHUB', 'github-token'], ['GITLAB', 'gitlab-token'], ['DIGITALOCEAN', 'digitalocean-token'], ['SHOPIFY', 'shopify-token']]) {
+    const f = scanText(`const token = "${K[k]}";`, 'src/server/deploy.ts');
+    assert.ok(f.some((x) => x.rule === rule), `${k} not caught`);
+    for (const x of f) assert.ok(!JSON.stringify(x).includes(K[k]), `${k} leaked in the report`);
+  }
+});
+
 test('placeholders and fakes are not secrets', () => {
   for (const v of ['sk-ant-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', 'your-api-key-here', 'sk_test_' + 'x'.repeat(24), '<OPENAI_KEY>', '${OPENAI_API_KEY}', 'changeme']) {
     assert.deepEqual(rules(`const apiKey = "${v}";`), [], v);

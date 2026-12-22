@@ -100,6 +100,9 @@ export const LINE_RULES = [
     'With this, anyone can forge "payment succeeded" events to your webhook. Roll it in the Stripe dashboard and load it from an env var.', { severity: 'high' }),
   // --- platforms ---
   secret('github-token', 'GitHub token', /\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{60,})\b/g, ROTATE),
+  secret('gitlab-token', 'GitLab token', /\bglpat-[A-Za-z0-9_-]{20,}/g, ROTATE),
+  secret('digitalocean-token', 'DigitalOcean token', /\bdo[opr]_v1_[a-f0-9]{64}\b/g, ROTATE),
+  secret('shopify-token', 'Shopify access token', /\bshp(?:at|ca|pa|ss)_[a-fA-F0-9]{32}\b/g, ROTATE),
   secret('aws-access-key', 'AWS access key ID', /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g, ROTATE, { severity: 'high' }),
   secret('slack-token', 'Slack token', /\bxox[baprs]-[A-Za-z0-9-]{20,}\b/g, ROTATE),
   secret('slack-webhook', 'Slack webhook URL', /https:\/\/hooks\.slack\.com\/services\/T[A-Z0-9]+\/B[A-Z0-9]+\/[A-Za-z0-9]{20,}/g, ROTATE, { severity: 'high' }),
