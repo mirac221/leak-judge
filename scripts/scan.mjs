@@ -79,12 +79,14 @@ const ROTATE = 'Rotate (revoke and reissue) this key now: if it was ever saved, 
 
 export const LINE_RULES = [
   // --- AI provider tokens ---
-  secret('anthropic-key', 'Anthropic API key', /\bsk-ant-(?:api|admin|sid)\d{2}-[A-Za-z0-9_-]{60,}/g, ROTATE),
+  secret('anthropic-key', 'Anthropic API key or Claude login token', /\bsk-ant-(?:api|admin|sid|oat|ort)\d{2}-[A-Za-z0-9_-]{60,}/g, ROTATE),
   secret('openai-key', 'OpenAI API key', /\bsk-(?:proj|svcacct|admin|None)-[A-Za-z0-9_-]{40,}|\bsk-[A-Za-z0-9]{20}T3BlbkFJ[A-Za-z0-9]{20}\b/g, ROTATE),
   secret('openrouter-key', 'OpenRouter API key', /\bsk-or-v1-[a-f0-9]{64}\b/g, ROTATE),
   secret('google-ai-key', 'Google API key (Gemini / Google Cloud)', /\bAIza[0-9A-Za-z_-]{35}\b/g,
     'If this is a Gemini or Google Cloud key: rotate it and move it to a server-side env var. Firebase web config keys are public by design; lock them down with App Check and API key restrictions.',
     { check: (m, c) => (/firebase|authDomain|messagingSenderId|appId\s*:/i.test(c.text) ? { severity: 'low', title: 'Google API key in Firebase config (public by design, check its restrictions)' } : 'high') }),
+  // Google AI Studio only issues these since May 28, 2026. Never a Firebase web key, so always critical.
+  secret('gemini-auth-key', 'Gemini API key', /\bAQ\.[A-Za-z0-9_-]{40,}/g, ROTATE),
   secret('huggingface-token', 'Hugging Face token', /\bhf_[A-Za-z0-9]{34,}\b/g, ROTATE),
   secret('groq-key', 'Groq API key', /\bgsk_[A-Za-z0-9]{48,}\b/g, ROTATE),
   secret('xai-key', 'xAI (Grok) API key', /\bxai-[A-Za-z0-9]{70,}\b/g, ROTATE),
@@ -92,6 +94,12 @@ export const LINE_RULES = [
   secret('perplexity-key', 'Perplexity API key', /\bpplx-[A-Za-z0-9]{40,}\b/g, ROTATE),
   secret('langsmith-key', 'LangSmith API key', /\blsv2_(?:pt|sk)_[a-f0-9]{32}_[a-f0-9]{10}\b/g, ROTATE),
   secret('elevenlabs-key', 'ElevenLabs API key', /\bsk_[a-f0-9]{48}\b/g, ROTATE),
+  secret('deepseek-key', 'DeepSeek or Qwen API key', /\bsk-[a-f0-9]{32}\b/g, ROTATE),
+  secret('nvidia-key', 'NVIDIA NIM API key', /\bnvapi-[A-Za-z0-9_-]{60,}/g, ROTATE),
+  secret('cerebras-key', 'Cerebras API key', /\bcsk-[a-z0-9]{48}\b/g, ROTATE),
+  secret('bedrock-key', 'Amazon Bedrock API key', /\bABSK[A-Za-z0-9+/]{100,}={0,2}/g, ROTATE),
+  secret('tavily-key', 'Tavily API key', /\btvly-(?:dev-|prod-)?[A-Za-z0-9]{32}/g, ROTATE, { severity: 'high' }),
+  secret('pinecone-key', 'Pinecone API key', /\bpcsk_[A-Za-z0-9_]{50,}/g, ROTATE, { severity: 'high' }),
   // --- payments ---
   secret('stripe-secret-live', 'Stripe LIVE secret key', /\b(?:sk|rk)_live_[A-Za-z0-9]{20,}\b/g, ROTATE),
   secret('stripe-secret-test', 'Stripe test secret key in code', /\b(?:sk|rk)_test_[A-Za-z0-9]{20,}\b/g,
@@ -112,8 +120,22 @@ export const LINE_RULES = [
   secret('sendgrid-key', 'SendGrid API key', /\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}\b/g, ROTATE),
   secret('resend-key', 'Resend API key', /\bre_[A-Za-z0-9]{8}_[A-Za-z0-9]{24}\b/g, ROTATE, { severity: 'high' }),
   secret('npm-token', 'npm token', /\bnpm_[A-Za-z0-9]{36}\b/g, ROTATE),
+  secret('pypi-token', 'PyPI token', /\bpypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{50,}/g, ROTATE),
+  secret('docker-token', 'Docker Hub token', /\bdckr_pat_[A-Za-z0-9_-]{27,}/g, ROTATE),
+  secret('vercel-token', 'Vercel token', /\bvc[piark]_[A-Za-z0-9]{24,}\b/g, ROTATE),
+  secret('cloudflare-token', 'Cloudflare API token', /\bcf(?:k|ut|at|oat|ast)_[A-Za-z0-9_-]{40,}/g, ROTATE),
+  secret('google-oauth-secret', 'Google OAuth client secret', /\bGOCSPX-[A-Za-z0-9_-]{28}/g, ROTATE, { severity: 'high' }),
+  secret('notion-token', 'Notion token', /\bntn_[A-Za-z0-9]{40,}\b/g, ROTATE),
+  secret('linear-key', 'Linear API key', /\blin_api_[A-Za-z0-9]{40}\b/g, ROTATE),
+  secret('databricks-token', 'Databricks token', /\bdapi[a-f0-9]{32}\b/g, ROTATE),
+  secret('roblox-cookie', 'Roblox login cookie (.ROBLOSECURITY)', /_\|WARNING:-DO-NOT-SHARE-THIS\.[^|]{0,200}\|_[A-Za-z0-9_.-]{40,}/g,
+    'Whoever has this is logged in as you, no password or 2FA needed. Log out of all sessions in Roblox settings to kill it, then use an Open Cloud API key from an env var instead.'),
+  secret('supabase-secret-key', 'Supabase secret key (bypasses every RLS policy)', /\bsb_secret_[A-Za-z0-9_-]{20,}/g, ROTATE),
+  secret('supabase-access-token', 'Supabase access token (controls your whole account)', /\bsbp_[a-f0-9]{40}\b/g, ROTATE),
   secret('private-key', 'Private key', /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY(?: BLOCK)?-----/g,
-    'Remove the key file from the repo, rotate it, and load it from a secret store or env var.', { secret: null }),
+    'Remove the key file from the repo, rotate it, and load it from a secret store or env var.',
+    // The header alone on its line is a key file. In code it only counts with a real body: libraries quote the bare header.
+    { secret: null, check: (m, c) => (c.line.trim() === m[0] || /^[^X]*?[A-Za-z0-9+/]{40,}/.test(c.line.slice(m.index + m[0].length)) ? 'critical' : false) }),
   secret('supabase-service-role', 'Supabase service_role key (bypasses every RLS policy)', /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g, ROTATE, {
     check: (m) => {
       try {
@@ -141,14 +163,18 @@ export const LINE_RULES = [
   },
   {
     id: 'generic-secret', kind: 'secret', severity: 'high', title: 'Hardcoded secret',
-    re: /\b(?:[A-Za-z0-9]*_)?(?:api[_-]?key|apikey|secret[_-]?key|client[_-]?secret|secret|access[_-]?token|auth[_-]?token|bearer[_-]?token|private[_-]?key|password|passwd)\b["']?\s*(?:[:=]|=>)\s*[fbr]?["'`]([^"'`\s]{12,})["'`]/gi,
-    secret: 1, fix: ROTATE,
+    // The name may have any prefix: apiKey, dbPassword, jwtSecret, AWS_SECRET_ACCESS_KEY.
+    re: /(?<![\w$])([\w$-]*?(?:api[_-]?key|secret[_-]?(?:access[_-]?)?key|secret|token|(?:private|encryption|signing)[_-]?key|password|passwd))["']?\s*(?:[:=]|=>)\s*[fbr]?["'`]([^"'`\s]{12,})["'`]/gi,
+    secret: 2, fix: ROTATE,
     check: (m, c) => {
-      const v = m[1];
+      const v = m[2];
+      // "token" also names CSRF tokens, parser tokens and so on: only long random values count
+      if (/token$/i.test(m[1]) && !(v.length >= 24 && /[a-z]/.test(v) && /[A-Z]/.test(v) && /\d/.test(v) && entropy(v) >= 4)) return false;
       if (c.cls.test || c.cls.lock || c.cls.envExample) return false;
       if (/^(?:https?:|\/|\.\/|sk_test_|pk_|process\.env|import\.meta|os\.environ|env\(|getenv)/i.test(v)) return false;
       if (entropy(v) < 3.3) return false;
-      if (/^[a-z]+(?:[_-][a-z]+)+$/.test(v)) return false; // snake_or-kebab words: a name, not a secret
+      if (!/[\d!@#$%^&*+=?~]/.test(v)) return false; // letters only, like currentPassword or auth.reset-password: a name
+      if (/[(){}<>[\]]|\$\{/.test(v)) return false; // code or a template, not a value
       return 'high';
     },
   },
@@ -199,7 +225,8 @@ export const LINE_RULES = [
   },
   {
     id: 'ai-output-executed', kind: 'ai', severity: 'high', title: 'Model output is executed as code',
-    re: /\b(?:eval|exec|execSync|new\s+Function|os\.system|subprocess\.(?:run|call|Popen|check_output))\s*\(/g,
+    // Not .exec( on its own: that's RegExp.exec, the usual way to pull JSON out of a reply. Not a method called exec either.
+    re: /(?:(?<![.\w$])(?:eval|exec|execSync|new\s+Function)|\b(?:child_process|cp)\.exec(?:Sync)?|\bos\.system|\bsubprocess\.(?:run|call|Popen|check_output))\s*\((?![^()]*\)\s*\{)/g,
     fix: 'A prompt injection turns this into remote code execution. Never eval model output; parse it into a fixed set of allowed actions.',
     check: (m, c) => (/\b(?:completion|choices\s*\[|\.content\s*\[|output_text|response\.text|message\.content|generateText|llm|chat\.completions|messages\.create|tool_calls)\b/.test(c.near(4)) ? 'high' : false),
   },
@@ -431,13 +458,24 @@ export function listBuildFiles(root) {
   return out.filter((f) => /\.(?:m?js|cjs|html?|json|txt)$/.test(f));
 }
 
+// Windows PowerShell 5 writes UTF-16 for "echo key > file". That looks binary, but it's text.
+function decodeText(buf) {
+  if (buf[0] === 0xff && buf[1] === 0xfe) return buf.toString('utf16le', 2);
+  if (buf[0] === 0xfe && buf[1] === 0xff) return Buffer.from(buf.subarray(2, buf.length - (buf.length % 2))).swap16().toString('utf16le');
+  return buf.subarray(0, 8000).includes(0) ? null : buf.toString('utf8');
+}
+
 function readFileText(abs) {
   let st;
   try { st = fs.statSync(abs); } catch { return null; }
   if (!st.isFile() || st.size > MAX_BYTES) return null;
-  const buf = fs.readFileSync(abs);
-  if (buf.subarray(0, 8000).includes(0)) return null;
-  return buf.toString('utf8');
+  return decodeText(fs.readFileSync(abs));
+}
+
+// A file as it is in the index (":path") or in a commit ("sha:path").
+function blobText(root, spec) {
+  const r = spawnSync('git', ['show', spec], { cwd: root, maxBuffer: 1 << 28, windowsHide: true });
+  return r.status === 0 && r.stdout.length <= MAX_BYTES ? decodeText(r.stdout) : null;
 }
 
 const envIgnoredCache = new Map();
@@ -479,16 +517,52 @@ function projectFindings(root, files) {
   return out;
 }
 
+// Everything a push would publish: commits reachable from the pushed refs that this remote doesn't have.
+// Only that remote counts. A key already in your private origin is still news to a public mirror.
+function unpushed(root, { remote, refs = [] }) {
+  const branch = (git(root, ['symbolic-ref', '--short', '-q', 'HEAD']) || '').trim();
+  const to = remote || (git(root, ['config', `branch.${branch}.remote`]) || '').trim() || 'origin';
+  const real = refs.filter((r) => r.startsWith('--') || git(root, ['rev-parse', '--verify', '-q', `${r}^{commit}`]) !== null);
+  return [...(real.length ? real : ['HEAD']), '--not', `--remotes=${to}`];
+}
+
+// Added lines in "git log -p" output, as { commit, file, line, text }. --cc is on, so it also gets the
+// lines that exist only in a merge commit, which plain "git log -p" never shows.
+function* addedLines(root, range) {
+  const log = git(root, ['log', '-p', '--cc', '--no-color', '--no-ext-diff', '--unified=0', '--format=@@commit %H', ...range]);
+  if (log === null) throw new Error('could not read the git log, so nothing was checked (no commits yet, or more than 256 MB of changes)'); // never call that clean
+  let commit = '', file = '', ln = 0, cols = 0; // cols: 0 in a file header, else the number of +/- columns
+  for (const line of log.split('\n')) {
+    if (line.startsWith('@@commit ')) { commit = line.slice(9); cols = 0; continue; }
+    if (/^diff --(?:git|cc|combined) /.test(line)) { cols = 0; continue; }
+    const h = line.match(/^(@@+) .*?\+(\d+)/);
+    if (h) { cols = h[1].length - 1; ln = Number(h[2]); continue; }
+    if (!cols) {
+      if (line.startsWith('+++ ')) file = line.slice(4).replace(/^b\//, '');
+      const bin = line.match(/^Binary files .* and b\/(.+) differ$/);
+      if (bin && !SKIP_EXT.test(bin[1])) {
+        const text = blobText(root, `${commit}:${bin[1]}`); // null for real binaries, text for UTF-16
+        if (text) for (const [i, t] of text.split('\n').entries()) yield { commit, file: bin[1], line: i + 1, text: t };
+      }
+      continue;
+    }
+    const marks = line.slice(0, cols);
+    if (/^\++$/.test(marks) && marks.length === cols) yield { commit, file, line: ln, text: line.slice(cols) };
+    if (!marks.includes('-')) ln++;
+  }
+}
+
 /**
  * Scan a project. scope:
  *   all       every tracked + untracked (not ignored) file, plus build output, plus project rules
  *   files     only opts.files (relative paths), plus project rules
  *   staged    the staged version of every staged file (pre-commit)
- *   push      lines added by commits not yet on the remote (pre-push), secrets only
+ *   push      lines added by commits the remote doesn't have yet (pre-push), secrets only.
+ *             opts.remote and opts.refs say where to and what; default: the current branch and its remote
  *   history   every line ever added in git history, secrets only
  *   build     only build output folders
  */
-export function scanProject(root, { scope = 'all', files = null, build = true, failOn = 'high', kinds = null } = {}) {
+export function scanProject(root, { scope = 'all', files = null, build = true, failOn = 'high', kinds = null, remote = null, refs = [] } = {}) {
   root = path.resolve(root);
   let findings = [];
   let scanned = 0;
@@ -499,35 +573,21 @@ export function scanProject(root, { scope = 'all', files = null, build = true, f
     const names = (git(root, ['diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z']) || '').split('\0').filter(Boolean);
     for (const rel of names) {
       if (SKIP_EXT.test(rel) || rel.split('/').some((p) => SKIP_DIRS.has(p))) continue;
-      const text = git(root, ['show', `:${rel}`]);
-      if (text === null || text.includes('\0')) continue;
+      const text = blobText(root, `:${rel}`);
+      if (text === null) continue;
       scanned++;
       const cls = classify(rel, text);
       add(scanText(text, rel, { cls, kinds }));
       if (cls.env) add([{ rule: 'env-file-exposed', kind: 'hygiene', severity: 'critical', title: '.env file is being committed', file: rel, line: 1, snippet: '', fix: PROJECT_RULES[0].fix, fp: fp('env-file-exposed', rel) }]);
     }
   } else if (scope === 'push' || scope === 'history') {
-    let range;
-    if (scope === 'history') range = ['log', '--all', '-p', '--no-color', '--unified=0', '--format=@@commit %H'];
-    else {
-      const up = (git(root, ['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}']) || '').trim();
-      range = up ? ['log', '-p', '--no-color', '--unified=0', '--format=@@commit %H', `${up}..HEAD`] : ['log', '-p', '--no-color', '--unified=0', '--format=@@commit %H', 'HEAD', '--not', '--remotes'];
-    }
-    const diff = git(root, range) || '';
-    let file = '', commit = '', ln = 0;
-    for (const line of diff.split('\n')) {
-      if (line.startsWith('@@commit ')) { commit = line.slice(9, 17); continue; }
-      if (line.startsWith('+++ ')) { file = line.slice(4).replace(/^b\//, ''); continue; }
-      const h = line.match(/^@@ -\S+ \+(\d+)/);
-      if (h) { ln = Number(h[1]); continue; }
-      if (line.startsWith('+') && !line.startsWith('+++')) {
-        scanned++;
-        const cls = { ...classify(file), env: false, test: false };
-        for (const f of scanText(line.slice(1), file, { cls, kinds: ['secret'] })) {
-          if (rank(f.severity) < rank('high')) continue;
-          add([{ ...f, line: ln, commit, title: `${f.title} (in commit ${commit}${scope === 'history' ? ', still in git history' : ', not pushed yet'})` }]);
-        }
-        ln++;
+    for (const l of addedLines(root, scope === 'history' ? ['--all'] : unpushed(root, { remote, refs }))) {
+      scanned++;
+      const cls = { ...classify(l.file), env: false, test: false };
+      const commit = l.commit.slice(0, 8);
+      for (const f of scanText(l.text, l.file, { cls, kinds: ['secret'] })) {
+        if (rank(f.severity) < rank('high')) continue;
+        add([{ ...f, line: l.line, commit, title: `${f.title} (in commit ${commit}${scope === 'history' ? ', still in git history' : ', not pushed yet'})` }]);
       }
     }
   } else {

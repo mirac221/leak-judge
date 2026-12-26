@@ -1,6 +1,6 @@
 # Scanner rules
 
-Generated from scripts/scan.mjs. Every secret is masked in reports. A secret found in a build folder (dist/, .next/static ...) or in browser code is raised to critical, because it ships to every visitor.
+Every rule in scripts/scan.mjs. Every secret is masked in reports. A secret found in a build folder (dist/, .next/static ...) or in browser code is raised to critical, because it ships to every visitor.
 
 **Rotate** means revoke the key at the provider and issue a new one. If a key was ever saved to a tracked file, committed, pushed, pasted or deployed, deleting it from the code does not un-leak it.
 
@@ -10,10 +10,11 @@ Severity: **critical** and **high** block (default fail-on), **medium** is repor
 
 | Rule | Severity | Fix |
 |---|---|---|
-| `anthropic-key` Anthropic API key | critical | **Rotate**, then load it from a server env var. |
+| `anthropic-key` Anthropic API key or Claude login token | critical | **Rotate**, then load it from a server env var. |
 | `openai-key` OpenAI API key | critical | **Rotate**, then load it from a server env var. |
 | `openrouter-key` OpenRouter API key | critical | **Rotate**, then load it from a server env var. |
 | `google-ai-key` Google API key (Gemini / Google Cloud) | critical* | If this is a Gemini or Google Cloud key: rotate it and move it to a server-side env var. Firebase web config keys are public by design; lock them down with App Check and API key restrictions. |
+| `gemini-auth-key` Gemini API key (the `AQ.` format AI Studio issues since May 2026) | critical | **Rotate**, then load it from a server env var. |
 | `huggingface-token` Hugging Face token | critical | **Rotate**, then load it from a server env var. |
 | `groq-key` Groq API key | critical | **Rotate**, then load it from a server env var. |
 | `xai-key` xAI (Grok) API key | critical | **Rotate**, then load it from a server env var. |
@@ -21,10 +22,19 @@ Severity: **critical** and **high** block (default fail-on), **medium** is repor
 | `perplexity-key` Perplexity API key | critical | **Rotate**, then load it from a server env var. |
 | `langsmith-key` LangSmith API key | critical | **Rotate**, then load it from a server env var. |
 | `elevenlabs-key` ElevenLabs API key | critical | **Rotate**, then load it from a server env var. |
+| `deepseek-key` DeepSeek or Qwen API key | critical | **Rotate**, then load it from a server env var. |
+| `nvidia-key` NVIDIA NIM API key | critical | **Rotate**, then load it from a server env var. |
+| `cerebras-key` Cerebras API key | critical | **Rotate**, then load it from a server env var. |
+| `bedrock-key` Amazon Bedrock API key | critical | **Rotate**, then load it from a server env var. |
+| `tavily-key` Tavily API key | high | **Rotate**, then load it from a server env var. |
+| `pinecone-key` Pinecone API key | high | **Rotate**, then load it from a server env var. |
 | `stripe-secret-live` Stripe LIVE secret key | critical | **Rotate**, then load it from a server env var. |
 | `stripe-secret-test` Stripe test secret key in code | low | Test keys cannot move real money, but they let anyone read and write your test account. Load it from an env var like the live key. |
 | `stripe-webhook-secret` Stripe webhook signing secret | high | With this, anyone can forge "payment succeeded" events to your webhook. Roll it in the Stripe dashboard and load it from an env var. |
 | `github-token` GitHub token | critical | **Rotate**, then load it from a server env var. |
+| `gitlab-token` GitLab token | critical | **Rotate**, then load it from a server env var. |
+| `digitalocean-token` DigitalOcean token | critical | **Rotate**, then load it from a server env var. |
+| `shopify-token` Shopify access token | critical | **Rotate**, then load it from a server env var. |
 | `aws-access-key` AWS access key ID | high | **Rotate**, then load it from a server env var. |
 | `slack-token` Slack token | critical | **Rotate**, then load it from a server env var. |
 | `slack-webhook` Slack webhook URL | high | **Rotate**, then load it from a server env var. |
@@ -34,7 +44,18 @@ Severity: **critical** and **high** block (default fail-on), **medium** is repor
 | `sendgrid-key` SendGrid API key | critical | **Rotate**, then load it from a server env var. |
 | `resend-key` Resend API key | high | **Rotate**, then load it from a server env var. |
 | `npm-token` npm token | critical | **Rotate**, then load it from a server env var. |
+| `pypi-token` PyPI token | critical | **Rotate**, then load it from a server env var. |
+| `docker-token` Docker Hub token | critical | **Rotate**, then load it from a server env var. |
+| `vercel-token` Vercel token | critical | **Rotate**, then load it from a server env var. |
+| `cloudflare-token` Cloudflare API token | critical | **Rotate**, then load it from a server env var. |
+| `google-oauth-secret` Google OAuth client secret | high | **Rotate**, then load it from a server env var. |
+| `notion-token` Notion token | critical | **Rotate**, then load it from a server env var. |
+| `linear-key` Linear API key | critical | **Rotate**, then load it from a server env var. |
+| `databricks-token` Databricks token | critical | **Rotate**, then load it from a server env var. |
+| `roblox-cookie` Roblox login cookie (.ROBLOSECURITY) | critical | Whoever has this is logged in as you, no password or 2FA needed. Log out of all sessions in Roblox settings to kill it, then use an Open Cloud API key from an env var instead. |
 | `private-key` Private key | critical | Remove the key file from the repo, rotate it, and load it from a secret store or env var. |
+| `supabase-secret-key` Supabase secret key (`sb_secret_`, bypasses every RLS policy) | critical | **Rotate**, then load it from a server env var. |
+| `supabase-access-token` Supabase access token (controls your whole account) | critical | **Rotate**, then load it from a server env var. |
 | `supabase-service-role` Supabase service_role key (bypasses every RLS policy) | critical* | **Rotate**, then load it from a server env var. |
 | `db-url-password` Database URL with a password | high* | Move the connection string to an env var. If this password is real, change it. |
 | `env-secret` Secret value in an env file | high* | **Rotate**, then load it from a server env var. |

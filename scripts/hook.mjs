@@ -1,7 +1,7 @@
 // Claude Code hook handler. SKILL.md registers it; it does nothing until "lj.mjs on" enables it.
 //   prompt  UserPromptSubmit  remembers when the user's message arrived
-//   pre     PreToolUse        refuses to write a live secret into a file that is not git-ignored,
-//                             and refuses git commit / push / add -f that would carry one
+//   pre     PreToolUse        refuses to write a live secret into a file that is not git-ignored (with the file
+//                             tools or from a shell), and git commit / push / add -f that would carry one
 //   stop    Stop (sync)       scans the files changed this turn; exits 2 (the agent keeps working) on a leak
 //   judge   Stop (async)      the model judge reviews risky changes in the background; wakes the agent only on a LEAK
 import fs from 'node:fs';
@@ -11,7 +11,8 @@ import {
   appendLog, buildPacket, changedSince, clip, gate, interruptMessage, isJudgeCommand, loadConfig, readJSON,
   readStdin, riskyFiles, runJudge, sessionFile, writeJSON,
 } from './lib.mjs';
-import { classify, formatReport, git, isGitRepo, isIgnored, isTracked, rank, scanProject, scanText } from './scan.mjs';
+import { classify, formatReport, git, gitRoot, isIgnored, isTracked, rank, scanProject, scanText } from './scan.mjs';
+import { gitCalls, pushTarget, resolvePath, textWrites } from './shell.mjs';
 
 const deny = (reason) => {
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } }));
@@ -28,49 +29,74 @@ function applyEdit(before, input) {
   return t;
 }
 
-function preWrite(proj, input, cfg) {
-  const ti = input.tool_input || {};
-  const file = ti.file_path || ti.notebook_path;
-  if (!file) return;
-  const abs = path.resolve(proj, file);
+// Denies the tool call if this file would end up holding a leak it doesn't hold yet. True when it denied.
+function checkWrite(proj, abs, makeAfter, cfg) {
   const rel = path.relative(proj, abs).replace(/\\/g, '/');
-  if (rel.startsWith('..')) return; // outside the project: not ours to judge
+  if (rel.startsWith('..')) return false; // outside the project: not ours to judge
   let before = '';
   try { before = fs.readFileSync(abs, 'utf8'); } catch {}
-  const after = input.tool_name === 'Write' ? String(ti.content ?? '') : input.tool_name === 'NotebookEdit' ? `${before}\n${ti.new_source ?? ''}` : applyEdit(before, ti);
+  const after = makeAfter(before);
   const cls = classify(rel, after);
   const envIgnored = cls.env && !isTracked(proj, rel) && isIgnored(proj, rel);
   const opts = { cls, kinds: ['secret', 'exposure'], envIgnored };
   const old = new Set(scanText(before, rel, opts).map((f) => f.fp));
   const fresh = scanText(after, rel, opts).filter((f) => !old.has(f.fp) && rank(f.severity) >= rank(cfg.fail_on));
-  if (!fresh.length) return;
+  if (!fresh.length) return false;
   const list = fresh.map((f) => `- ${f.severity.toUpperCase()} ${rel}:${f.line} ${f.title}${f.secret ? ` (${f.secret})` : ''}\n  fix: ${f.fix}`).join('\n');
   appendLog(proj, { event: 'blocked_write', file: rel, findings: fresh.map(({ fix, ...f }) => f) });
   deny(`[leak-judge] Blocked: this write would put a secret where it leaks.\n${list}\nPut the value in a git-ignored .env file (or the host's secret store) and read it from an environment variable in server code. If the user pasted this key into the chat, tell them to rotate it. If it is a deliberate fake, add "leak-judge: allow" on that line.`);
+  return true;
 }
 
-function preBash(proj, input, cfg) {
+function preWrite(proj, input, cfg) {
+  const ti = input.tool_input || {};
+  const file = ti.file_path || ti.notebook_path;
+  if (!file) return;
+  checkWrite(proj, path.resolve(proj, file), (before) => (input.tool_name === 'Write' ? String(ti.content ?? '')
+    : input.tool_name === 'NotebookEdit' ? `${before}\n${ti.new_source ?? ''}` : applyEdit(before, ti)), cfg);
+}
+
+const ENV_FILE = /(?:^|[\\/])\.env(?:\.[\w.-]+)?$/, ENV_SAMPLE = /\.env\.(?:example|sample|template)$/;
+const changedFiles = (root) => [...(git(root, ['diff', '--name-only', 'HEAD']) || git(root, ['diff', '--name-only']) || '').split('\n'), ...(git(root, ['ls-files', '-o', '--exclude-standard']) || '').split('\n')].filter(Boolean);
+
+function preShell(proj, input, cfg) {
   const cmd = String(input.tool_input?.command || '');
-  if (!/\bgit\b/.test(cmd) || !isGitRepo(proj)) return;
-  // git add -f .env: forcing an ignored secrets file into the repo
-  const add = cmd.match(/\bgit\s+add\b([^;&|]*)/);
-  if (add && /\s(?:-f|--force)\b/.test(add[1]) && /(?:^|\s|\/)\.env(?:\.[\w.-]+)?(?:\s|$)/.test(add[1]) && !/\.env\.(?:example|sample|template)/.test(add[1])) {
-    return deny('[leak-judge] Blocked: "git add -f" on a .env file forces your secrets into the repo. Commit a .env.example with placeholder values instead.');
+  const ps = input.tool_name === 'PowerShell';
+  const cwd = input.cwd && fs.existsSync(input.cwd) ? input.cwd : proj;
+  if (cfg.block_writes) {
+    // echo KEY > config.js, cat <<EOF, Set-Content ... write a file just like the Write tool does
+    for (const w of textWrites(cmd, ps)) if (checkWrite(proj, resolvePath(cwd, w.file), (before) => `${before}\n${w.text}`, cfg)) return;
   }
-  const commit = /\bgit\s+(?:-C\s+\S+\s+)?commit\b/.test(cmd);
-  const push = /\bgit\s+(?:-C\s+\S+\s+)?push\b/.test(cmd);
-  if (!commit && !push) return;
+  if (!cfg.block_git || !/\bgit\b/i.test(cmd)) return;
   const kinds = ['secret', 'exposure'];
-  let blocking = [];
-  if (commit) {
-    blocking.push(...scanProject(proj, { scope: 'staged', failOn: cfg.fail_on, kinds }).blocking);
-    // "git add . && git commit" stages after this hook runs: also check what is about to be staged.
-    if (/\bgit\s+add\b|\bcommit\b[^;&|]*\s-[a-zA-Z]*a/.test(cmd)) {
-      const files = [...(git(proj, ['diff', '--name-only', 'HEAD']) || git(proj, ['diff', '--name-only']) || '').split('\n'), ...(git(proj, ['ls-files', '-o', '--exclude-standard']) || '').split('\n')].filter(Boolean);
-      if (files.length) blocking.push(...scanProject(proj, { scope: 'files', files, failOn: cfg.fail_on, kinds }).blocking);
+  const added = new Set(); // repos where this command also runs "git add"
+  let blocking = [], push = false;
+  for (const call of gitCalls(cmd, cwd, ps)) {
+    const root = gitRoot(call.dir);
+    if (!root) continue;
+    if (call.sub === 'add' || call.sub === 'stage') {
+      added.add(root);
+      // git add -f .env, or git add -f . with an ignored .env in the folder: forces the secrets into the repo
+      const files = call.args.filter((a) => !a.startsWith('-'));
+      const forced = call.args.some((a) => /^(?:-[a-zA-Z]*f[a-zA-Z]*|--force)$/.test(a));
+      const everything = !files.length || files.some((f) => /^(?:\.|\*|:\/)$/.test(f));
+      if (forced && (files.some((f) => ENV_FILE.test(f) && !ENV_SAMPLE.test(f)) || (everything && fs.existsSync(path.join(call.dir, '.env'))))) {
+        return deny('[leak-judge] Blocked: "git add -f" on a .env file forces your secrets into the repo. Commit a .env.example with placeholder values instead.');
+      }
+    } else if (call.sub === 'commit') {
+      blocking.push(...scanProject(root, { scope: 'staged', failOn: cfg.fail_on, kinds }).blocking);
+      // "git add . && git commit" and "git commit -a" stage after this hook runs: also check what is about to be staged.
+      if (added.has(root) || call.args.some((a) => /^(?:-[a-zA-Z]*[aio][a-zA-Z]*|--all|--include|--only|--)$/.test(a))) {
+        const files = changedFiles(root);
+        if (files.length) blocking.push(...scanProject(root, { scope: 'files', files, failOn: cfg.fail_on, kinds }).blocking);
+      }
+    } else if (call.sub === 'push') {
+      const target = pushTarget(call.args);
+      if (!target) continue;
+      push = true;
+      blocking.push(...scanProject(root, { scope: 'push', failOn: cfg.fail_on, ...target }).blocking);
     }
   }
-  if (push) blocking.push(...scanProject(proj, { scope: 'push', failOn: cfg.fail_on }).blocking);
   const seen = new Set();
   blocking = blocking.filter((f) => !seen.has(f.fp) && seen.add(f.fp));
   if (!blocking.length) return;
@@ -95,7 +121,7 @@ export async function main(mode, projArg) {
   if (mode === 'pre') {
     try {
       if (/^(?:Write|Edit|MultiEdit|NotebookEdit)$/.test(input.tool_name) && cfg.block_writes) preWrite(proj, input, cfg);
-      else if (input.tool_name === 'Bash' && cfg.block_git) preBash(proj, input, cfg);
+      else if (/^(?:Bash|PowerShell|Monitor)$/.test(input.tool_name)) preShell(proj, input, cfg);
     } catch (e) { appendLog(proj, { event: 'hook_error', mode, error: String(e?.stack || e) }); }
     return;
   }

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { git, isGitRepo, listFiles, maskSecrets, rank, scanProject } from './scan.mjs';
 
 export const SKILL_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 export const MODELS = ['sonnet', 'opus', 'haiku', 'fable', 'inherit'];
 export const DEFAULTS = {
   enabled: false,

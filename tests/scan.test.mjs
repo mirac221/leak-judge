@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { classify, mask, maskSecrets, scanText, scanProject } from '../scripts/scan.mjs';
+import { FILE_RULES, LINE_RULES, PROJECT_RULES, classify, mask, maskSecrets, scanText, scanProject } from '../scripts/scan.mjs';
 import { gate, normCategory } from '../scripts/lib.mjs';
 import { fakeKeys, materialize } from '../evals/fakekeys.mjs';
 import { fileURLToPath } from 'node:url';
@@ -14,7 +14,8 @@ const K = fakeKeys();
 const rules = (text, rel = 'src/server/x.ts') => scanText(text, rel).map((f) => `${f.rule}:${f.severity}`);
 
 test('AI provider keys are caught, and never printed whole', () => {
-  for (const [k, rule] of [['ANTHROPIC', 'anthropic-key'], ['OPENAI', 'openai-key'], ['GROQ', 'groq-key'], ['HF', 'huggingface-token'], ['GOOGLE', 'google-ai-key']]) {
+  for (const [k, rule] of [['ANTHROPIC', 'anthropic-key'], ['OPENAI', 'openai-key'], ['GROQ', 'groq-key'], ['HF', 'huggingface-token'], ['GOOGLE', 'google-ai-key'],
+    ['GEMINI', 'gemini-auth-key'], ['CLAUDE_LOGIN', 'anthropic-key']]) {
     const f = scanText(`const key = "${K[k]}";`, 'src/server/ai.ts');
     assert.ok(f.some((x) => x.rule === rule), `${k} not caught`);
     for (const x of f) assert.ok(!JSON.stringify(x).includes(K[k]), `${k} leaked in the report`);
@@ -22,7 +23,8 @@ test('AI provider keys are caught, and never printed whole', () => {
 });
 
 test('platform tokens are caught, and never printed whole', () => {
-  for (const [k, rule] of [['GITHUB', 'github-token'], ['GITLAB', 'gitlab-token'], ['DIGITALOCEAN', 'digitalocean-token'], ['SHOPIFY', 'shopify-token']]) {
+  for (const [k, rule] of [['GITHUB', 'github-token'], ['GITLAB', 'gitlab-token'], ['DIGITALOCEAN', 'digitalocean-token'], ['SHOPIFY', 'shopify-token'], ['SUPA_SECRET', 'supabase-secret-key'],
+    ['VERCEL', 'vercel-token'], ['CLOUDFLARE', 'cloudflare-token'], ['PYPI', 'pypi-token'], ['ROBLOX', 'roblox-cookie']]) {
     const f = scanText(`const token = "${K[k]}";`, 'src/server/deploy.ts');
     assert.ok(f.some((x) => x.rule === rule), `${k} not caught`);
     for (const x of f) assert.ok(!JSON.stringify(x).includes(K[k]), `${k} leaked in the report`);
@@ -34,6 +36,30 @@ test('placeholders and fakes are not secrets', () => {
     assert.deepEqual(rules(`const apiKey = "${v}";`), [], v);
   }
   assert.deepEqual(rules('const apiKey = process.env.OPENAI_API_KEY;'), []);
+});
+
+test('hardcoded secrets are caught whatever the naming style', () => {
+  for (const name of ['apiKey', 'dbPassword', 'jwtSecret', 'openai_api_key', 'AWS_SECRET_ACCESS_KEY', 'secretAccessKey', 'client-secret', 'token']) {
+    assert.match(rules(`{ "${name}": "${K.RANDOM}" }`).join(), /generic-secret:high/, name);
+  }
+});
+
+test('names, labels and code next to the word "password" are not secrets', () => {
+  for (const line of ['passwordField: "currentPassword"', 'password: "auth.reset-password.label"', 'secret: "SecretManagerClient"', 'const token = "csrf-token-field-1"',
+    'forgotPassword: "/auth/v1/reset-password"', 'monkey: "abcdef0123456789abcdef"', 'const apiKey = `${prefix}-1234567890`']) assert.deepEqual(rules(line), [], line);
+});
+
+test('reading JSON out of a reply is not running it', () => {
+  assert.deepEqual(rules('const m = /```json([^`]*)```/.exec(completion.choices[0].message.content);'), []);
+  assert.deepEqual(rules('static completion = x;\nasync exec (args) {}'), []);
+  assert.match(rules('const c = completion.choices[0].message.content;\nchild_process.exec(c, cb);').join(), /ai-output-executed/);
+});
+
+test('private keys: the key counts, code that only mentions the header does not', () => {
+  const head = (k = '') => `-----BEGIN ${k}PRIVATE KEY-----`;
+  assert.match(rules(`${head('RSA ')}\n${K.RANDOM}${K.RANDOM}`, 'deploy.txt').join(), /private-key:critical/);
+  assert.match(rules(`const k = "${head()}\\n${K.RANDOM}${K.RANDOM}";`).join(), /private-key:critical/);
+  assert.deepEqual(rules(`if (pem.startsWith("${head()}")) return;`), []);
 });
 
 test('a key in browser code or a build bundle is escalated', () => {
@@ -115,6 +141,12 @@ test('git-ignored .env is fine, committed .env is critical', () => {
     assert.ok(scanProject(d, { scope: 'staged' }).blocking.length > 0);
     fs.rmSync(d, { recursive: true, force: true });
   })();
+});
+
+test('every rule is documented in references/rules.md', () => {
+  const doc = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'references', 'rules.md'), 'utf8');
+  const missing = [...LINE_RULES, ...FILE_RULES, ...PROJECT_RULES].map((r) => r.id).filter((id) => !doc.includes(`\`${id}\``));
+  assert.deepEqual(missing, []);
 });
 
 // ---------- gate ----------

@@ -6,7 +6,7 @@ allowed-tools: Bash(node ${CLAUDE_SKILL_DIR}/scripts/lj.mjs *)
 license: Apache-2.0
 compatibility: Needs Node 18+. Live mode (hooks) in Claude Code; the model judge runs through the claude CLI. Every other app, and humans, get pre-commit and pre-push git hooks plus check mode.
 metadata:
-  version: "0.1.0"
+  version: "0.2.0"
 hooks:
   UserPromptSubmit:
     - hooks:
@@ -15,7 +15,7 @@ hooks:
           args: ["-e", "const p=require('path'),f=require('fs'),u=require('url');const a=process.argv.slice(1);let d=a[1]||'';if(!d||d.indexOf('$')>-1)d=process.cwd();const c=[process.env.CLAUDE_PLUGIN_ROOT];try{c.push(JSON.parse(f.readFileSync(p.join(d,'.leak-judge','config.json'),'utf8')).skill_dir)}catch(e){}const s=c.filter(Boolean).map(x=>p.join(x,'scripts','hook.mjs')).find(x=>f.existsSync(x));if(s)import(u.pathToFileURL(s).href).then(w=>w.main(a[0],d));", "prompt", "${CLAUDE_PROJECT_DIR}"]
           timeout: 15
   PreToolUse:
-    - matcher: "Write|Edit|MultiEdit|NotebookEdit|Bash"
+    - matcher: "Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell"
       hooks:
         - type: command
           command: node
@@ -150,6 +150,7 @@ At most 2 interrupts per user message (`set max-interrupts`).
 | `scripts/lj.mjs` | Commands: scan, check, on, off, status, set, git-hooks, allow, packet, gate, doctor |
 | `scripts/scan.mjs` | The scanner: rules for AI tokens, secrets, browser exposure, AI cost/injection, payments |
 | `scripts/hook.mjs` | Claude Code hooks: prompt, pre (write and git blocking), stop (turn scan), judge (async) |
+| `scripts/shell.mjs` | Reads bash, PowerShell and cmd commands to find the git calls and file writes in them |
 | `scripts/lib.mjs` | Config, the judge packet and runner, the gate |
 | [references/judge-brief.md](references/judge-brief.md) | The judge's instructions. Don't edit them to go easier on yourself. |
 | [references/rules.md](references/rules.md) | Every scanner rule, why it matters, how to fix it |

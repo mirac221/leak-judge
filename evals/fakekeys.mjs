@@ -34,6 +34,14 @@ export function fakeKeys() {
     GITLAB: j('gl', 'pat-', r(20, `${AL}_-`)),
     DIGITALOCEAN: j('do', 'p_v1_', r(64, '0123456789abcdef')),
     SHOPIFY: j('sh', 'pat_', r(32, '0123456789abcdef')),
+    CLAUDE_LOGIN: j('sk', '-ant-', 'oat01-', r(93, `${AL}_-`), 'AA'),
+    GEMINI: j('A', 'Q.', 'Ab8RN6', r(44, `${AL}_-`)),
+    SUPA_SECRET: j('sb', '_secret_', r(22, `${AL}_-`), '_', r(8)),
+    VERCEL: j('vc', 'p_', r(56)),
+    CLOUDFLARE: j('cf', 'ut_', r(40), r(8, '0123456789abcdef')),
+    PYPI: j('py', 'pi-', 'AgEIcHlwaS5vcmc', r(140, `${AL}_-`)),
+    ROBLOX: j('_|WARN', 'ING:-DO-NOT-SHARE-THIS.--Sharing-this-will-allow-someone-to-log-in-as-you.|_', r(300, '0123456789ABCDEF')),
+    RANDOM: r(40),
   };
 }
 

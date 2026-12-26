@@ -14,7 +14,7 @@ AI endpoints that burn credits, and payment flows that trust the client.
   lj.mjs scan [--all|--changed|--staged|--push|--history|--build] [--fail-on high] [--json] [--verbose]
         Deterministic scanner. No model, no network, free. Exit 1 when something blocks.
         default --all: every file git would commit, plus build output (dist/, .next/static ...) and .env files
-        --staged   what "git commit" would record        --push     lines added by unpushed commits
+        --staged   what "git commit" would record        --push     lines added by commits the remote lacks (--remote name)
         --history  every line ever committed (finds keys you deleted but never rotated)
   lj.mjs check [--all] [--model sonnet] [--json]
         Scanner plus the model judge on money, AI and auth code (needs the claude CLI). Default: files
@@ -59,7 +59,7 @@ function gitHooks(remove) {
   const dir = hooksDir();
   const script = path.join(SKILL_DIR, 'scripts', 'lj.mjs').replace(/\\/g, '/');
   const out = [];
-  for (const [name, scope] of [['pre-commit', '--staged'], ['pre-push', '--push']]) {
+  for (const [name, scope] of [['pre-commit', '--staged'], ['pre-push', '--push --hook "$1"']]) {
     const f = path.join(dir, name);
     const exists = fs.existsSync(f);
     const ours = exists && fs.readFileSync(f, 'utf8').includes(MARK);
@@ -79,10 +79,17 @@ switch (cmd) {
     const scope = ['staged', 'push', 'history', 'build', 'changed'].find(flag) || 'all';
     const failOn = opt('fail-on', loadConfig(proj).fail_on);
     let res;
-    if (scope === 'changed') {
-      const files = [...(git(proj, ['diff', '--name-only', 'HEAD']) || '').split('\n'), ...(git(proj, ['ls-files', '-o', '--exclude-standard']) || '').split('\n')].filter(Boolean);
-      res = scanProject(proj, { scope: 'files', files, failOn });
-    } else res = scanProject(proj, { scope, failOn });
+    try {
+      if (scope === 'changed') {
+        const files = [...(git(proj, ['diff', '--name-only', 'HEAD']) || '').split('\n'), ...(git(proj, ['ls-files', '-o', '--exclude-standard']) || '').split('\n')].filter(Boolean);
+        res = scanProject(proj, { scope: 'files', files, failOn });
+      } else {
+        // In the pre-push hook git says exactly what is being pushed: "<local ref> <sha> <remote ref> <sha>" on stdin, the remote in $1.
+        const refs = argv.includes('--hook') ? fs.readFileSync(0, 'utf8').split('\n').map((l) => l.split(' ')[1]).filter((sha) => sha && !/^0+$/.test(sha)) : [];
+        res = argv.includes('--hook') && !refs.length ? { root: proj, scope, scanned: 0, findings: [], blocking: [], failOn } // only deletes branches
+          : scanProject(proj, { scope, failOn, refs, remote: opt('hook') || opt('remote') || null });
+      }
+    } catch (e) { die(e.message); }
     if (flag('json')) say(JSON.stringify(res, null, 2));
     else if (!(flag('quiet') && !res.blocking.length)) say(formatReport(res, { all: flag('verbose'), color: process.stdout.isTTY }));
     process.exitCode = res.blocking.length ? 1 : 0;
