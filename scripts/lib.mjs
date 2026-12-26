@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { git, isGitRepo, listFiles, maskSecrets, rank, scanProject } from './scan.mjs';
 
 export const SKILL_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const VERSION = '0.2.0';
+export const VERSION = '0.2.1';
 export const MODELS = ['sonnet', 'opus', 'haiku', 'fable', 'inherit'];
 export const DEFAULTS = {
   enabled: false,
@@ -129,6 +129,30 @@ export function buildPacket({ root, files, findings }) {
 
 // ---------- judge ----------
 
+/**
+ * What to start for a CLI name or path: [program, leading args]. On Windows an npm-installed CLI is a .cmd shim, and
+ * Node can't start one without a shell (ENOENT by name, EINVAL by path), while a shell would mangle the packet.
+ * So this runs what the shim points to. A path to a .js file works too, on every system.
+ */
+export function resolveCli(bin, dirs = (process.env.PATH || '').split(path.delimiter)) {
+  if (/\.[cm]?js$/i.test(bin)) return [process.execPath, [bin]];
+  if (process.platform !== 'win32') return [bin, []];
+  let shim = /\.(?:cmd|bat)$/i.test(bin) ? bin : null;
+  if (!shim && !/[\\/]/.test(bin)) {
+    for (const d of dirs.filter(Boolean)) {
+      if (fs.existsSync(path.join(d, `${bin}.exe`))) break; // a real program: Node finds it by itself
+      if (fs.existsSync(path.join(d, `${bin}.cmd`))) { shim = path.join(d, `${bin}.cmd`); break; }
+    }
+  }
+  if (!shim) return [bin, []];
+  let text = '';
+  try { text = fs.readFileSync(shim, 'utf8'); } catch {}
+  const target = [...text.matchAll(/"%(?:~dp0|dp0%)\\?([^"]+\.(?:[cm]?js|exe))"/gi)].map((m) => m[1]).filter((t) => !/^node\.exe$/i.test(t)).at(-1);
+  if (!target) return [bin, []];
+  const file = path.join(path.dirname(shim), target);
+  return /\.exe$/i.test(file) ? [file, []] : [process.execPath, [file]];
+}
+
 export function claudeBin() {
   const c = [process.env.LEAK_JUDGE_CLAUDE, process.env.CLAUDE_CODE_EXECPATH].filter(Boolean).find((p) => fs.existsSync(p));
   return c || 'claude';
@@ -150,7 +174,8 @@ export function runJudge({ packet, model, cwd, maxTurns = 30, timeoutS = 540 }) 
     '--tools', tools, '--allowedTools', tools, '--disallowedTools', 'mcp__*', '--strict-mcp-config',
     '--no-session-persistence', '--max-turns', String(maxTurns), '--output-format', 'json', '--json-schema', schema];
   const t0 = Date.now();
-  const run = spawnSync(claudeBin(), args, {
+  const [bin, pre] = resolveCli(claudeBin());
+  const run = spawnSync(bin, [...pre, ...args], {
     cwd, input: packet, encoding: 'utf8', maxBuffer: 1 << 28, timeout: timeoutS * 1000, windowsHide: true,
     env: { ...process.env, LEAK_JUDGE_CHILD: '1' },
   });

@@ -6,7 +6,7 @@ allowed-tools: Bash(node ${CLAUDE_SKILL_DIR}/scripts/lj.mjs *)
 license: Apache-2.0
 compatibility: Needs Node 18+. Live mode (hooks) in Claude Code; the model judge runs through the claude CLI. Every other app, and humans, get pre-commit and pre-push git hooks plus check mode.
 metadata:
-  version: "0.2.0"
+  version: "0.2.1"
 hooks:
   UserPromptSubmit:
     - hooks:

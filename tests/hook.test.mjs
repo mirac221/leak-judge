@@ -7,6 +7,7 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { fakeKeys } from '../evals/fakekeys.mjs';
+import { resolveCli } from '../scripts/lib.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const K = fakeKeys();
@@ -121,4 +122,18 @@ test('a history it cannot read is an error, never "clean"', () => {
 test('the eval fixtures are complete and every planted bug is caught', () => {
   const r = spawnSync(process.execPath, [path.join(ROOT, 'evals/run.mjs')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stdout);
+});
+
+test('Windows: an npm-installed CLI is a .cmd shim, and gets started through what it points to', { skip: process.platform !== 'win32' }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shim-'));
+  const js = path.join(dir, 'node_modules', '@anthropic-ai', 'claude-code', 'cli.js');
+  fs.mkdirSync(path.dirname(js), { recursive: true });
+  fs.writeFileSync(js, 'console.log("2.0.0 (Claude Code)")');
+  fs.writeFileSync(path.join(dir, 'claude.cmd'), '@ECHO off\r\nIF EXIST "%dp0%\\node.exe" (\r\n  SET "_prog=%dp0%\\node.exe"\r\n)\r\n"%_prog%"  "%dp0%\\node_modules\\@anthropic-ai\\claude-code\\cli.js" %*\r\n');
+  for (const [file, pre] of [resolveCli('claude', [dir]), resolveCli(path.join(dir, 'claude.cmd'))]) {
+    assert.deepEqual([file, pre], [process.execPath, [js]]);
+    assert.match(spawnSync(file, [...pre, '--version'], { encoding: 'utf8' }).stdout, /Claude Code/);
+  }
+  assert.deepEqual(resolveCli('nope', [dir]), ['nope', []]);
+  fs.rmSync(dir, { recursive: true, force: true });
 });

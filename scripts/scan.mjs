@@ -483,7 +483,7 @@ export function isIgnored(root, rel) {
   const k = `${root}\0${rel}`;
   if (envIgnoredCache.has(k)) return envIgnoredCache.get(k);
   let v;
-  if (isGitRepo(root)) v = spawnSync('git', ['check-ignore', '-q', '--no-index', rel], { cwd: root }).status === 0;
+  if (isGitRepo(root)) v = spawnSync('git', ['check-ignore', '-q', '--no-index', rel], { cwd: root, windowsHide: true }).status === 0;
   else {
     // No git: read .gitignore ourselves, crudely.
     let gi = '';
@@ -495,7 +495,7 @@ export function isIgnored(root, rel) {
   envIgnoredCache.set(k, v);
   return v;
 }
-export const isTracked = (root, rel) => isGitRepo(root) && spawnSync('git', ['ls-files', '--error-unmatch', rel], { cwd: root }).status === 0;
+export const isTracked = (root, rel) => isGitRepo(root) && spawnSync('git', ['ls-files', '--error-unmatch', rel], { cwd: root, windowsHide: true }).status === 0;
 
 function projectFindings(root, files) {
   const out = [];

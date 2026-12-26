@@ -4,7 +4,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import {
   DEFAULTS, MODELS, SKILL_DIR, VERSION, appendLog, buildPacket, claudeBin, ensureStateDir, fullCheck, gate,
-  interruptMessage, loadConfig, parseVerdict, readJSON, readLog, riskyFiles, saveConfig, stateDir, writeJSON,
+  interruptMessage, loadConfig, parseVerdict, readJSON, readLog, resolveCli, riskyFiles, saveConfig, stateDir, writeJSON,
 } from './lib.mjs';
 import { allowFile, formatReport, git, gitRoot, isGitRepo, listFiles, scanProject } from './scan.mjs';
 
@@ -42,7 +42,7 @@ const say = (s = '') => console.log(s);
 
 const onoff = (v) => { if (/^(on|true|1|yes)$/i.test(v)) return true; if (/^(off|false|0|no)$/i.test(v)) return false; die(`expected on|off, got "${v}"`); };
 const checkModel = (m) => { if (m && !MODELS.includes(m) && !/^claude-[\w.-]+$/.test(m)) die(`unknown model "${m}". Use ${MODELS.join(' | ')} or a full claude-* id.`); };
-const claudeOk = () => { const r = spawnSync(claudeBin(), ['--version'], { encoding: 'utf8', timeout: 15000, windowsHide: true }); return r.status === 0 ? r.stdout.trim() : null; };
+const claudeOk = () => { const [bin, pre] = resolveCli(claudeBin()); const r = spawnSync(bin, [...pre, '--version'], { encoding: 'utf8', timeout: 15000, windowsHide: true }); return r.status === 0 ? r.stdout.trim() : null; };
 const detectApp = () => (process.env.CLAUDECODE || process.env.CLAUDE_CODE_ENTRYPOINT ? 'claude-code'
   : process.env.CURSOR_TRACE_ID || process.env.CURSOR_AGENT ? 'cursor'
   : process.env.CODEX_SANDBOX || process.env.CODEX_HOME ? 'codex'

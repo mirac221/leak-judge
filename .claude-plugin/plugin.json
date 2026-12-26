@@ -1,6 +1,6 @@
 {
   "name": "leak-judge",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Your agent doesn't get to decide its own code is safe to ship. Blocks AI tokens and secrets before they're written or committed, catches keys shipped to the browser, and has an independent judge review payment and AI code like an attacker.",
   "author": { "name": "mirac221", "url": "https://github.com/mirac221" },
   "homepage": "https://github.com/mirac221/leak-judge",
